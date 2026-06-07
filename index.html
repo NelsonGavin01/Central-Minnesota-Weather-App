@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Weather Graphics</title>
+    <style>
+        /* Base styling tailored for a clean overlay */
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: transparent; /* Space left entirely open to add custom content via OBS */
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        /* Location and weather headers strictly positioned at the top */
+        .header-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px 30px;
+            box-sizing: border-box;
+            border-bottom: 4px solid #005A9E;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .location-header {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .weather-header {
+            font-size: 1.8rem;
+            margin: 0;
+            text-transform: capitalize;
+        }
+
+        /* Instant view switching without fade transitions */
+        .weather-panel {
+            display: none;
+            position: absolute;
+            top: 100px;
+            left: 30px;
+            background: rgba(0, 0, 0, 0.75);
+            padding: 25px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .weather-panel.active {
+            display: block; /* Instantaneous pop-in, no opacity fades */
+        }
+
+        .temp-display {
+            font-size: 4.5rem;
+            font-weight: bold;
+            margin: 0 0 15px 0;
+            line-height: 1;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .detail-item {
+            font-size: 1.3rem;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-label {
+            font-size: 0.9rem;
+            color: #aaaaaa;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        /* High contrast precipitation intensity text */
+        .precip-intensity {
+            color: #ffffff; 
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-container">
+        <h1 class="location-header" id="locationName">Loading...</h1>
+        <h2 class="weather-header" id="weatherDesc">--</h2>
+    </div>
+
+    <div class="weather-panel active" id="currentWeatherView">
+        <div class="temp-display" id="temperature">--&deg;F</div>
+        <div class="details-grid">
+            <div class="detail-item">
+                <span class="detail-label">Wind</span>
+                <span id="windSpeed">-- mph</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Humidity</span>
+                <span id="humidity">--%</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Precip Intensity</span>
+                <span class="precip-intensity" id="precipRate">0.00 in/hr</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">Pressure</span>
+                <span id="pressure">-- inHg</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Insert your specific OpenWeatherMap API key here
+        const apiKey = 'YOUR_API_KEY_HERE';
+        const city = 'Monticello, MN';
+        const units = 'imperial'; 
+
+        async function fetchWeatherData() {
+            try {
+                const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=${units}`);
+                const data = await response.json();
+                updateUI(data);
+            } catch (error) {
+                console.error("Data fetch failed:", error);
+            }
+        }
+
+        function updateUI(data) {
+            document.getElementById('locationName').innerText = data.name;
+            document.getElementById('weatherDesc').innerText = data.weather[0].description;
+            
+            document.getElementById('temperature').innerHTML = `${Math.round(data.main.temp)}&deg;F`;
+            document.getElementById('windSpeed').innerText = `${Math.round(data.wind.speed)} mph`;
+            document.getElementById('humidity').innerText = `${data.main.humidity}%`;
+            
+            // Standardizing pressure to inHg
+            const pressureInHg = (data.main.pressure * 0.02953).toFixed(2);
+            document.getElementById('pressure').innerText = `${pressureInHg} inHg`;
+
+            // Calculate precipitation rate, forcing white text via CSS class
+            let precipRate = "0.00";
+            if (data.rain && data.rain['1h']) {
+                precipRate = (data.rain['1h'] / 25.4).toFixed(2);
+            } else if (data.snow && data.snow['1h']) {
+                precipRate = (data.snow['1h'] / 25.4).toFixed(2);
+            }
+            document.getElementById('precipRate').innerText = `${precipRate} in/hr`;
+        }
+
+        // Initialize and set polling interval (every 10 minutes to respect API limits)
+        fetchWeatherData();
+        setInterval(fetchWeatherData, 600000);
+    </script>
+</body>
+</html>
